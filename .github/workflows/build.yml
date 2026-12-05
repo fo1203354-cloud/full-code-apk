@@ -136,25 +136,29 @@ jobs:
               f'<resources>\n    <string name="app_name">{app_title}</string>\n</resources>\n'
           )
 
-          pathlib.Path("app/src/main/AndroidManifest.xml").write_text(textwrap.dedent("""\
-              <?xml version="1.0" encoding="utf-8"?>
-              <manifest xmlns:android="http://android.com">
-                  <uses-permission android:name="android.permission.INTERNET" />
-                  <application
-                      android:allowBackup="true"
-                      android:label="@string/app_name"
-                      android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
-                      <activity
-                          android:name=".MainActivity"
-                          android:exported="true">
-                          <intent-filter>
-                              <action android:name="android.intent.action.MAIN" />
-                              <category android:name="android.intent.category.LAUNCHER" />
-                          </intent-filter>
-                      </activity>
-                  </application>
-              </manifest>
-          """))
+          ns = "http://android.com"
+          a = "android"
+          manifest_xml = "\n".join([
+              '<?xml version="1.0" encoding="utf-8"?>',
+              f'<manifest xmlns:{a}="{ns}">',
+              f'    <uses-permission {a}:name="android.permission.INTERNET" />',
+              '    <application',
+              f'        {a}:allowBackup="true"',
+              f'        {a}:label="@string/app_name"',
+              f'        {a}:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">',
+              '        <activity',
+              f'            {a}:name=".MainActivity"',
+              f'            {a}:exported="true">',
+              '            <intent-filter>',
+              f'                <action {a}:name="android.intent.action.MAIN" />',
+              f'                <category {a}:name="android.intent.category.LAUNCHER" />',
+              '            </intent-filter>',
+              '        </activity>',
+              '    </application>',
+              '</manifest>',
+              ''
+          ])
+          pathlib.Path("app/src/main/AndroidManifest.xml").write_text(manifest_xml)
 
           default_kt = textwrap.dedent("""\
               package com.fullcode.app
