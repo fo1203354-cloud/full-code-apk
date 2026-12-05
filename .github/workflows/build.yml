@@ -14,7 +14,7 @@ on:
         required: true
         default: 'kotlin'
       source_code:
-        description: 'Código fuente MainActivity (opcional si ya está en el repo)'
+        description: 'Codigo fuente MainActivity'
         required: false
         default: ''
 
@@ -36,176 +36,177 @@ jobs:
       - name: 3. Configurar Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: 4. Instalar Gradle 8.5 en la nube (0% local)
+      - name: 4. Instalar Gradle 8.5 en la nube
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.5'
 
-      - name: 5. Construir proyecto Android híbrido (Kotlin + Java)
-        shell: bash
+      - name: 5. Construir proyecto Android hibrido (Kotlin + Java)
+        env:
+          APP_TITLE: ${{ github.event.inputs.app_name || 'MiAppFullCode' }}
+          LANG_CHOICE: ${{ github.event.inputs.language || 'kotlin' }}
+          CUSTOM_CODE: ${{ github.event.inputs.source_code }}
         run: |
-          APP_TITLE="${{ github.event.inputs.app_name || 'MiAppFullCode' }}"
-          LANG_CHOICE="${{ github.event.inputs.language || 'kotlin' }}"
-          CUSTOM_CODE='${{ github.event.inputs.source_code }}'
+          python3 - << 'PY'
+          import os, pathlib, textwrap
 
-          mkdir -p app/src/main/java/com/fullcode/app
-          mkdir -p app/src/main/res/values
+          app_title = (os.environ.get("APP_TITLE") or "MiAppFullCode").strip()
+          lang = (os.environ.get("LANG_CHOICE") or "kotlin").strip().lower()
+          custom_code = os.environ.get("CUSTOM_CODE") or ""
 
-          if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
-            cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
+          pathlib.Path("app/src/main/java/com/fullcode/app").mkdir(parents=True, exist_ok=True)
+          pathlib.Path("app/src/main/res/values").mkdir(parents=True, exist_ok=True)
+
+          pathlib.Path("gradle.properties").write_text(textwrap.dedent("""\
+              org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+              android.useAndroidX=true
+              kotlin.code.style=official
+              android.suppressUnsupportedCompileSdk=34
+          """))
+
+          pathlib.Path("settings.gradle").write_text(textwrap.dedent("""\
+              pluginManagement {
+                  repositories {
+                      google()
+                      mavenCentral()
+                      gradlePluginPortal()
+                  }
               }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
+              dependencyResolutionManagement {
+                  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                  repositories {
+                      google()
+                      mavenCentral()
+                  }
               }
-          }
-          rootProject.name = "FullCodeAPK"
-          include ':app'
-          EOF
-          fi
+              rootProject.name = "FullCodeAPK"
+              include ":app"
+          """))
 
-          if [ ! -f "build.gradle" ] && [ ! -f "build.gradle.kts" ]; then
-            cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-              id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
-          }
-          EOF
-          fi
+          pathlib.Path("build.gradle").write_text(textwrap.dedent("""\
+              plugins {
+                  id "com.android.application" version "8.2.2" apply false
+                  id "org.jetbrains.kotlin.android" version "1.9.22" apply false
+              }
+          """))
 
-          if [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]; then
-            cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-              id 'org.jetbrains.kotlin.android'
-          }
+          pathlib.Path("app/build.gradle").write_text(textwrap.dedent("""\
+              plugins {
+                  id "com.android.application"
+                  id "org.jetbrains.kotlin.android"
+              }
 
-          android {
-              namespace 'com.fullcode.app'
-              compileSdk 34
+              android {
+                  namespace "com.fullcode.app"
+                  compileSdk 34
 
-              defaultConfig {
-                  applicationId "com.fullcode.app"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  defaultConfig {
+                      applicationId "com.fullcode.app"
+                      minSdk 24
+                      targetSdk 34
+                      versionCode 1
+                      versionName "1.0"
+                      ndk {
+                          abiFilters "arm64-v8a"
+                      }
+                  }
 
-                  ndk {
-                      abiFilters "arm64-v8a"
+                  buildTypes {
+                      release {
+                          minifyEnabled false
+                          shrinkResources false
+                      }
+                  }
+
+                  compileOptions {
+                      sourceCompatibility JavaVersion.VERSION_17
+                      targetCompatibility JavaVersion.VERSION_17
+                  }
+
+                  kotlinOptions {
+                      jvmTarget = "17"
                   }
               }
 
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                      shrinkResources false
+              dependencies {
+                  implementation "androidx.core:core-ktx:1.12.0"
+                  implementation "androidx.appcompat:appcompat:1.6.1"
+                  implementation "com.google.android.material:material:1.11.0"
+              }
+          """))
+
+          pathlib.Path("app/src/main/res/values/strings.xml").write_text(
+              f'<resources>\n    <string name="app_name">{app_title}</string>\n</resources>\n'
+          )
+
+          pathlib.Path("app/src/main/AndroidManifest.xml").write_text(textwrap.dedent("""\
+              <?xml version="1.0" encoding="utf-8"?>
+              <manifest xmlns:android="http://android.com">
+                  <uses-permission android:name="android.permission.INTERNET" />
+                  <application
+                      android:allowBackup="true"
+                      android:label="@string/app_name"
+                      android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+                      <activity
+                          android:name=".MainActivity"
+                          android:exported="true">
+                          <intent-filter>
+                              <action android:name="android.intent.action.MAIN" />
+                              <category android:name="android.intent.category.LAUNCHER" />
+                          </intent-filter>
+                      </activity>
+                  </application>
+              </manifest>
+          """))
+
+          default_kt = textwrap.dedent("""\
+              package com.fullcode.app
+
+              import android.graphics.Color
+              import android.os.Bundle
+              import android.view.Gravity
+              import android.widget.LinearLayout
+              import android.widget.TextView
+              import androidx.appcompat.app.AppCompatActivity
+
+              class MainActivity : AppCompatActivity() {
+                  override fun onCreate(savedInstanceState: Bundle?) {
+                      super.onCreate(savedInstanceState)
+                      val layout = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          gravity = Gravity.CENTER
+                          setBackgroundColor(Color.parseColor("#0B111E"))
+                      }
+                      val title = TextView(this).apply {
+                          text = "FULL CODE APK // MOTOR ACTIVO"
+                          textSize = 20f
+                          setTextColor(Color.parseColor("#38BDF8"))
+                          gravity = Gravity.CENTER
+                      }
+                      val sub = TextView(this).apply {
+                          text = "Compilado en la nube 64-bit (arm64-v8a)"
+                          textSize = 14f
+                          setTextColor(Color.parseColor("#FACC15"))
+                          gravity = Gravity.CENTER
+                      }
+                      layout.addView(title)
+                      layout.addView(sub)
+                      setContentView(layout)
                   }
               }
+          """)
 
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
-          }
-
-          dependencies {
-              implementation 'androidx.core:core-ktx:1.12.0'
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'com.google.android.material:material:1.11.0'
-          }
-          EOF
-          fi
-
-          cat << EOF > app/src/main/res/values/strings.xml
-          <resources>
-              <string name="app_name">${APP_TITLE}</string>
-          </resources>
-          EOF
-
-          if [ ! -f "app/src/main/AndroidManifest.xml" ]; then
-            cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <application
-                  android:allowBackup="true"
-                  android:label="@string/app_name"
-                  android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-          fi
-
-          if [ -n "$CUSTOM_CODE" ]; then
-            if [ "$LANG_CHOICE" = "java" ]; then
-              printf "%s" "$CUSTOM_CODE" > app/src/main/java/com/fullcode/app/MainActivity.java
-            else
-              printf "%s" "$CUSTOM_CODE" > app/src/main/java/com/fullcode/app/MainActivity.kt
-            fi
-          elif [ ! -f "app/src/main/java/com/fullcode/app/MainActivity.kt" ] && [ ! -f "app/src/main/java/com/fullcode/app/MainActivity.java" ]; then
-            cat << 'EOF' > app/src/main/java/com/fullcode/app/MainActivity.kt
-          package com.fullcode.app
-
-          import android.graphics.Color
-          import android.os.Bundle
-          import android.view.Gravity
-          import android.widget.LinearLayout
-          import android.widget.TextView
-          import androidx.appcompat.app.AppCompatActivity
-
-          class MainActivity : AppCompatActivity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  val layout = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                      setBackgroundColor(Color.parseColor("#0B111E"))
-                  }
-                  val title = TextView(this).apply {
-                      text = "FULL CODE APK // MOTOR ACTIVO"
-                      textSize = 20f
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      gravity = Gravity.CENTER
-                  }
-                  val sub = TextView(this).apply {
-                      text = "Compilado en la nube 64-bit (arm64-v8a)"
-                      textSize = 14f
-                      setTextColor(Color.parseColor("#FACC15"))
-                      gravity = Gravity.CENTER
-                  }
-                  layout.addView(title)
-                  layout.addView(sub)
-                  setContentView(layout)
-              }
-          }
-          EOF
-          fi
+          if custom_code.strip():
+              ext = "java" if lang == "java" else "kt"
+              pathlib.Path(f"app/src/main/java/com/fullcode/app/MainActivity.{ext}").write_text(custom_code)
+          else:
+              pathlib.Path("app/src/main/java/com/fullcode/app/MainActivity.kt").write_text(default_kt)
+          PY
 
       - name: 6. Compilar APK Release (64 bits)
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: 7. Generar llave y firmar APK para instalación directa
+      - name: 7. Generar llave y firmar APK
         run: |
           keytool -genkeypair -v \
             -keystore fullcode.keystore \
@@ -230,7 +231,7 @@ jobs:
             --out FullCodeAPK-arm64-signed.apk \
             app-aligned.apk
 
-      - name: 8. Subir APK firmado listo para descargar
+      - name: 8. Publicar APK firmado listo para descargar
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.event.inputs.app_name || 'MiAppFullCode' }}-arm64-signed
