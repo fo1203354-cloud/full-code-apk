@@ -1,0 +1,238 @@
+name: FULL CODE APK - Motor Cloud 64-bit (Kotlin + Java)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'Nombre de la App'
+        required: true
+        default: 'MiAppFullCode'
+      language:
+        description: 'Lenguaje principal (kotlin o java)'
+        required: true
+        default: 'kotlin'
+      source_code:
+        description: 'Código fuente MainActivity (opcional si ya está en el repo)'
+        required: false
+        default: ''
+
+jobs:
+  build-apk:
+    name: Compilar APK arm64-v8a
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: 2. Instalar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 3. Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 4. Instalar Gradle 8.5 en la nube (0% local)
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: 5. Construir proyecto Android híbrido (Kotlin + Java)
+        shell: bash
+        run: |
+          APP_TITLE="${{ github.event.inputs.app_name || 'MiAppFullCode' }}"
+          LANG_CHOICE="${{ github.event.inputs.language || 'kotlin' }}"
+          CUSTOM_CODE='${{ github.event.inputs.source_code }}'
+
+          mkdir -p app/src/main/java/com/fullcode/app
+          mkdir -p app/src/main/res/values
+
+          if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
+            cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "FullCodeAPK"
+          include ':app'
+          EOF
+          fi
+
+          if [ ! -f "build.gradle" ] && [ ! -f "build.gradle.kts" ]; then
+            cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
+          }
+          EOF
+          fi
+
+          if [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]; then
+            cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+
+          android {
+              namespace 'com.fullcode.app'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.fullcode.app"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+
+                  ndk {
+                      abiFilters "arm64-v8a"
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      shrinkResources false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.12.0'
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'com.google.android.material:material:1.11.0'
+          }
+          EOF
+          fi
+
+          cat << EOF > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">${APP_TITLE}</string>
+          </resources>
+          EOF
+
+          if [ ! -f "app/src/main/AndroidManifest.xml" ]; then
+            cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://android.com">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          fi
+
+          if [ -n "$CUSTOM_CODE" ]; then
+            if [ "$LANG_CHOICE" = "java" ]; then
+              printf "%s" "$CUSTOM_CODE" > app/src/main/java/com/fullcode/app/MainActivity.java
+            else
+              printf "%s" "$CUSTOM_CODE" > app/src/main/java/com/fullcode/app/MainActivity.kt
+            fi
+          elif [ ! -f "app/src/main/java/com/fullcode/app/MainActivity.kt" ] && [ ! -f "app/src/main/java/com/fullcode/app/MainActivity.java" ]; then
+            cat << 'EOF' > app/src/main/java/com/fullcode/app/MainActivity.kt
+          package com.fullcode.app
+
+          import android.graphics.Color
+          import android.os.Bundle
+          import android.view.Gravity
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+
+          class MainActivity : AppCompatActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val layout = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setBackgroundColor(Color.parseColor("#0B111E"))
+                  }
+                  val title = TextView(this).apply {
+                      text = "FULL CODE APK // MOTOR ACTIVO"
+                      textSize = 20f
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      gravity = Gravity.CENTER
+                  }
+                  val sub = TextView(this).apply {
+                      text = "Compilado en la nube 64-bit (arm64-v8a)"
+                      textSize = 14f
+                      setTextColor(Color.parseColor("#FACC15"))
+                      gravity = Gravity.CENTER
+                  }
+                  layout.addView(title)
+                  layout.addView(sub)
+                  setContentView(layout)
+              }
+          }
+          EOF
+          fi
+
+      - name: 6. Compilar APK Release (64 bits)
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: 7. Generar llave y firmar APK para instalación directa
+        run: |
+          keytool -genkeypair -v \
+            -keystore fullcode.keystore \
+            -alias fullcode_key \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass fullcode123 \
+            -keypass fullcode123 \
+            -dname "CN=FullCodeAPK, OU=Lab, O=FullCode, L=Mendoza, S=Mendoza, C=AR"
+
+          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" app-aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks fullcode.keystore \
+            --ks-key-alias fullcode_key \
+            --ks-pass pass:fullcode123 \
+            --key-pass pass:fullcode123 \
+            --out FullCodeAPK-arm64-signed.apk \
+            app-aligned.apk
+
+      - name: 8. Subir APK firmado listo para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.app_name || 'MiAppFullCode' }}-arm64-signed
+          path: FullCodeAPK-arm64-signed.apk
+          retention-days: 7
