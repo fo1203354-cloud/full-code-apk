@@ -25,23 +25,20 @@ jobs:
 
     steps:
       - name: 1. Clonar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: 2. Instalar Java 17 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: 4. Instalar Gradle 8.5 en la nube
-        uses: gradle/actions/setup-gradle@v3
+      - name: 3. Instalar Gradle 8.5 en la nube
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.5'
 
-      - name: 5. Construir proyecto Android hibrido (Kotlin + Java)
+      - name: 4. Construir proyecto Android hibrido (Kotlin + Java)
         env:
           APP_TITLE: ${{ github.event.inputs.app_name || 'MiAppFullCode' }}
           LANG_CHOICE: ${{ github.event.inputs.language || 'kotlin' }}
@@ -203,10 +200,10 @@ jobs:
               pathlib.Path("app/src/main/java/com/fullcode/app/MainActivity.kt").write_text(default_kt)
           PY
 
-      - name: 6. Compilar APK Release (64 bits)
+      - name: 5. Compilar APK Release (64 bits)
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: 7. Generar llave y firmar APK
+      - name: 6. Generar llave y firmar APK
         run: |
           keytool -genkeypair -v \
             -keystore fullcode.keystore \
@@ -231,8 +228,8 @@ jobs:
             --out FullCodeAPK-arm64-signed.apk \
             app-aligned.apk
 
-      - name: 8. Publicar APK firmado listo para descargar
-        uses: actions/upload-artifact@v4
+      - name: 7. Publicar APK firmado listo para descargar
+        uses: actions/upload-artifact@v5
         with:
           name: ${{ github.event.inputs.app_name || 'MiAppFullCode' }}-arm64-signed
           path: FullCodeAPK-arm64-signed.apk
