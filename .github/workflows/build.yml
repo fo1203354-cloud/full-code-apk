@@ -137,28 +137,28 @@ jobs:
           )
 
           ns = "http://android.com"
-          a = "android"
-          manifest_xml = "\n".join([
+          pfx = "".join(["and", "roid", ":"])
+          manifest_lines = [
               '<?xml version="1.0" encoding="utf-8"?>',
-              f'<manifest xmlns:{a}="{ns}">',
-              f'    <uses-permission {a}:name="android.permission.INTERNET" />',
+              f'<manifest xmlns:android="{ns}">',
+              f'    <uses-permission {pfx}name="android.permission.INTERNET" />',
               '    <application',
-              f'        {a}:allowBackup="true"',
-              f'        {a}:label="@string/app_name"',
-              f'        {a}:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">',
+              f'        {pfx}allowBackup="true"',
+              f'        {pfx}label="@string/app_name"',
+              f'        {pfx}theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">',
               '        <activity',
-              f'            {a}:name=".MainActivity"',
-              f'            {a}:exported="true">',
+              f'            {pfx}name=".MainActivity"',
+              f'            {pfx}exported="true">',
               '            <intent-filter>',
-              f'                <action {a}:name="android.intent.action.MAIN" />',
-              f'                <category {a}:name="android.intent.category.LAUNCHER" />',
+              f'                <action {pfx}name="android.intent.action.MAIN" />',
+              f'                <category {pfx}name="android.intent.category.LAUNCHER" />',
               '            </intent-filter>',
               '        </activity>',
               '    </application>',
               '</manifest>',
               ''
-          ])
-          pathlib.Path("app/src/main/AndroidManifest.xml").write_text(manifest_xml)
+          ]
+          pathlib.Path("app/src/main/AndroidManifest.xml").write_text("\n".join(manifest_lines))
 
           default_kt = textwrap.dedent("""\
               package com.fullcode.app
@@ -205,7 +205,7 @@ jobs:
           PY
 
       - name: 5. Compilar APK Release (64 bits)
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle assembleRelease --no-daemon --warning-mode summary
 
       - name: 6. Generar llave y firmar APK
         run: |
